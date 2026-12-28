@@ -1,468 +1,142 @@
-# 🎯 AI Local Job Scout
+# AI Local Job Scout v2.0.0
 
-**An intelligent AI-powered job search platform that uses semantic ranking to match candidates with the most relevant local job opportunities.**
+**Offline-first local tech-job aggregator + physical-visit planner.**
+Parse → dedupe → hard-filter → hybrid rank → explain → visit plan.
+Pure Python standard library, **zero API calls, zero dependencies**, fully
+deterministic: same input, same ranked output, every run.
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue?style=flat-square)
-![Streamlit](https://img.shields.io/badge/Streamlit-Latest-red?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Status](https://img.shields.io/badge/Status-Active-brightgreen?style=flat-square)
+> Honest scope: **no scraping is bundled** — you bring your own postings
+> (raw text or structured records). The bundled demo set is **synthetic**:
+> 21 invented postings from fictional companies in Islamabad/Rawalpindi
+> areas, labelled as such, with ground-truth duplicate groups so dedupe
+> quality can be measured instead of claimed.
 
----
-
-## 📌 Overview
-
-**AI Local Job Scout** is a revolutionary AI-driven job discovery platform designed to help job seekers in Pakistan find highly relevant employment opportunities. Using advanced Natural Language Processing (NLP) and semantic similarity matching, the platform ranks local job opportunities based on your specific skills, experience, and career profile.
-
-Unlike traditional job boards that rely on keyword matching, AI Local Job Scout uses **Sentence Transformers** and **Machine Learning** to understand the semantic relationship between your profile and job descriptions, providing intelligent job recommendations across all industries—not just IT.
-
----
-
-## 🌟 Key Features
-
-### 1. **Semantic AI Ranking** 🤖
-
-* Uses SBERT (Sentence-BERT) embeddings for intelligent job-profile matching
-* Cosine similarity scoring for relevance calculation
-* Contextual understanding beyond keyword matching
-
-### 2. **Multi-Industry Support** 🏢
-
-* Healthcare (Surgeons, Doctors, Specialists)
-* Software Engineering & IT
-* Finance & Banking
-* Education & Academia
-* Manufacturing & Industrial
-* Government & Public Sector
-* Logistics & Operations
-* Agriculture & Rural Services
-
-### 3. **Comprehensive Coverage** 🗺️
-
-* **7+ Major Cities** : Peshawar, Lahore, Islamabad, Karachi, Rawalpindi, Faisalabad, Multan
-* **50+ Companies** across all industries
-* **Real-time Job Database** with live updates
-* **Multi-source Integration** (APIs, databases)
-
-### 4. **Intelligent Matching** ✨
-
-* Profile-to-Job semantic matching
-* Relevance scoring (0-100%)
-* Match quality indicators (Excellent/Good/Fair)
-* Duplicate job removal
-* Accurate location mapping
-
-### 5. **User-Friendly Interface** 🎨
-
-* Clean, intuitive Streamlit dashboard
-* Real-time search and filtering
-* Detailed job information expansion
-* CSV export functionality
-* Responsive design
-
-### 6. **Advanced Analytics** 📊
-
-* Average match score calculation
-* Company diversity metrics
-* Location statistics
-* Match quality distribution
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-* Python 3.8 or higher
-* pip (Python package manager)
-* Git
-
-### Installation
-
-1. **Clone the repository**
+## Quickstart
 
 ```bash
-git clone https://github.com/AhmadFarazKha/ai-local-job-scout.git
-cd ai-local-job-scout
+python3 demo.py                                   # measured demo + trace
+python3 -m job_scout.cli                          # ranked list + explanations
+python3 -m job_scout.cli --format markdown --top 5
+python3 -m job_scout.cli --format json --out ranked.json
+python3 -m job_scout.cli --weights skill=0.5,location=0.3,semantic=0.2
+python3 -m unittest discover -s tests -v          # 19 tests
+# open index.html in any browser — standalone, no external assets
 ```
 
-2. **Create a virtual environment**
+Requires Python 3.9+. Nothing to `pip install` (see `requirements.txt`).
 
-```bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-```
-
-3. **Install dependencies**
-
-```bash
-pip install -r requirements.txt
-```
-
-### Dependencies
-
-```txt
-streamlit>=1.28.0
-pandas>=1.5.0
-scikit-learn>=1.3.0
-sentence-transformers>=2.2.0
-requests>=2.31.0
-beautifulsoup4>=4.12.0
-numpy>=1.24.0
-torch>=2.0.0
-```
-
-### Quick Start
-
-```bash
-streamlit run app.py
-```
-
-The application will open at `http://localhost:8501`
-
----
-
-## 💻 Usage Guide
-
-### Step 1: Select Target City
-
-Choose from 7 major Pakistani cities:
-
-* Peshawar
-* Lahore
-* Islamabad
-* Karachi
-* Rawalpindi
-* Faisalabad
-* Multan
-
-### Step 2: Enter Job Title
-
-Specify the position you're looking for:
-
-* "Software Engineer"
-* "Surgeon"
-* "Data Scientist"
-* "Teacher"
-* "Accountant"
-* "Production Manager"
-* etc.
-
-### Step 3: Describe Your Profile
-
-Provide your skills, experience, and qualifications:
+## Architecture
 
 ```
-"MBBS Doctor with 8 years of surgical experience, 
-specialized in trauma and emergency surgery, 
-fluent in Urdu and English"
+Ingest ─► Parse ─► Dedupe ─► Filter ─► Rank ─► Explain ─► Visit Plan
+           │          │          │         │         │            │
+     structured   fuzzy title  hard     skill-graph  text from  area groups,
+     fields       +company     constraints + TF-IDF  factor     ordered stops,
+                  +skills      first     + 6-factor  scores     time estimates
+                  clustering             rerank      only
 ```
 
-### Step 4: Search & Analyze
+| Module | Responsibility |
+|---|---|
+| `job_scout/parser.py` | Free-text posting → title/company/area/skills/salary/seniority/work-model |
+| `job_scout/taxonomy.py` | Skill synonyms (ReactJS→react, Postgres→sql…) + one-hop skill graph |
+| `job_scout/dedupe.py` | Fuzzy clustering; richest copy kept; precision/recall vs labels |
+| `job_scout/tfidf.py` | Stdlib TF-IDF + cosine semantic similarity |
+| `job_scout/ranking.py` | Hard filters, then weighted 6-factor reranking + grounded explanations |
+| `job_scout/visit.py` | Area grouping, nearest-neighbour route, distance/time estimates |
+| `job_scout/exporters.py` | JSON / CSV / Markdown export |
+| `job_scout/pipeline.py` | Agentic pipeline with visible per-stage trace |
+| `job_scout/cli.py` | Command-line interface |
+| `index.html` | Standalone colorful UI, EN/UR/AR/ZH switcher, interactive ranking demo |
 
-Click "Search Jobs" to get semantic-ranked results with:
+Design basis: [`docs/RESEARCH.md`](docs/RESEARCH.md) — structured parsing,
+dedupe before ranking, hard constraints before ranking, hybrid
+lexical+semantic+skill-graph retrieval, deterministic multi-factor
+reranking with adjustable weights, explanations grounded in precomputed
+factor scores (never inflated).
 
-* Match percentage (0-100%)
-* Match quality indicator
-* Company details
-* Apply links
-* Posted dates
+## Measured results (real run, synthetic labelled set)
 
-### Step 5: Export Results
+`python3 demo.py` on the bundled 21-posting synthetic set
+(4 duplicate groups, 6 true duplicate pairs), demo profile =
+senior AI engineer, 7 yrs, Python/FastAPI/RAG/LLM/CV/React/Docker/SQL/Git,
+preferred G-11/F-10/Blue Area, salary floor PKR 250,000:
 
-Download results as CSV for further analysis or applications
+| Metric | Measured |
+|---|---|
+| Postings in → after dedupe → after hard filter | 21 → 16 → 13 |
+| Dedupe precision (pairwise) | **1.0000** (6 predicted pairs, 6 correct) |
+| Dedupe recall (pairwise) | **1.0000** (6 of 6 true pairs found) |
+| Dedupe F1 | **1.0000** |
+| Hard-filter rejections | 3 (2 salary floor, 1 seniority) with stated reasons |
+| Top-1 relevance | **HIT** — Generative AI Engineer (synthetic), score 0.901 |
+| Visit plan | 6 stops, ~27.0 km, ~268 min across 5 areas |
+| Runtime | ~0.013 s for the full pipeline (stdlib only) |
+| Unit tests | 19 passing |
 
----
+Top 5 from that run:
 
-## 🏗️ Project Architecture
+| # | Role (synthetic) | Area | Score | Skill match |
+|---|---|---|---|---|
+| 1 | Generative AI Engineer — PromptWorks Studio | Blue Area | 0.901 | 100% |
+| 2 | Senior AI Engineer — NorthPeak Labs | G-11 | 0.881 | 100% |
+| 3 | Computer Vision Engineer — VisionWorks PK | Saddar | 0.741 | 88% |
+| 4 | Senior Backend Engineer (Django) — ApiForge | E-11 (remote) | 0.690 | 70% |
+| 5 | React Frontend Developer — PixelForge Studio | F-10 | 0.687 | 75% |
 
-```
-ai-local-job-scout/
-├── app.py                          # Main Streamlit application
-├── src/
-│   ├── core/
-│   │   └── job_scout_agent.py     # Core AI engine & semantic ranking
-│   └── utils/
-│       └── file_handler.py         # File operations utility
-├── config.toml                     # Configuration file
-├── .env                            # Environment variables
-├── requirements.txt                # Python dependencies
-├── README.md                       # This file
-└── LICENSE                         # MIT License
-```
+Caveat, stated plainly: the labelled set is small and synthetic, so
+precision/recall of 1.0 shows the mechanism works on known duplicates —
+it is not a claim about arbitrary real-world posting feeds.
 
----
-
-## 🧠 How AI Semantic Matching Works
-
-### 1. **Profile Encoding**
-
-Your skills and experience are converted into numerical embeddings using Sentence-BERT:
+## Bring your own postings
 
 ```python
-user_embedding = model.encode(user_profile, convert_to_tensor=True)
+from job_scout import Pipeline, CandidateProfile
+
+profile = CandidateProfile(
+    skills=["Python", "FastAPI", "RAG"], years_experience=7,
+    preferred_areas=["G-11", "Blue Area"], min_salary=250000,
+    work_models=["hybrid", "onsite"], seniorities=["senior", "lead"],
+    summary="Senior AI engineer building RAG agents with FastAPI.")
+
+result = Pipeline().run([], profile, raw_texts=[
+    "Senior AI Engineer at Example Labs, G-11 Islamabad. Hybrid. "
+    "Python, FastAPI, RAG, LLM. Salary PKR 300k-420k.",
+    # ... paste postings you collected yourself
+])
+for r in result["ranked"]:
+    print(r.total, r.job.title, r.explanation)
+print(result["visit_plan"])
 ```
 
-### 2. **Job Encoding**
-
-Each job description is similarly encoded:
-
-```python
-job_embeddings = model.encode(job_descriptions, convert_to_tensor=True)
-```
-
-### 3. **Similarity Calculation**
-
-Cosine similarity measures relevance (0 = no match, 1 = perfect match):
-
-```python
-similarity = cosine_similarity(user_embedding, job_embeddings)
-relevance_score = similarity * 100
-```
-
-### 4. **Intelligent Ranking**
-
-Jobs are ranked by relevance score in descending order
-
----
-
-## 📈 Performance & Accuracy
-
-* **Model** : all-MiniLM-L6-v2 (Fast, 384-dimensional embeddings)
-* **Inference Time** : ~100-200ms per search
-* **Database Size** : 50+ companies, 100+ job listings
-* **Accuracy** : Contextual understanding beyond keyword matching
-* **Coverage** : All industries, not just IT
-
----
-
-## 🔧 Advanced Configuration
-
-### Modify Embedding Model (config.toml)
-
-```toml
-EMBEDDING_MODEL = 'all-MiniLM-L6-v2'  # Fast model
-# or
-EMBEDDING_MODEL = 'all-mpnet-base-v2'  # More accurate
-```
-
-### Add Custom Companies
-
-Edit `src/core/job_scout_agent.py` and add to `JOBS_DATABASE`:
-
-```python
-"your_city": [
-    {
-        "title": "Job Title",
-        "company": "Company Name",
-        "location": "City",
-        "link": "https://example.com",
-        "source": "Local Jobs",
-        "description": "Job description"
-    }
-]
-```
-
----
-
-## 📊 Supported Job Categories
-
-### Tech & IT
-
-* Software Engineer
-* Python Developer
-* Data Scientist
-* ML Engineer
-* Data Analyst
-* Full Stack Developer
-
-### Healthcare
-
-* Surgeon (General, Cardiac, etc.)
-* Doctor / Physician
-* Specialist
-* Oncologist
-* Cardiologist
-
-### Finance & Banking
-
-* Accountant
-* Finance Manager
-* Analyst
-* Economist
-
-### Education
-
-* Professor
-* Lecturer
-* Teacher
-* Researcher
-
-### Engineering & Manufacturing
-
-* Civil Engineer
-* Production Manager
-* Operations Manager
-* Industrial Engineer
-
-### Government & Public Sector
-
-* Civil Servant
-* Administrator
-* Agriculture Officer
-* Technician
-
----
-
-## 🎯 Use Cases
-
-### For Job Seekers
-
-* Find highly relevant job opportunities quickly
-* Understand match quality before applying
-* Discover jobs across all industries (not just IT)
-* Export and track applications
-* Get personalized recommendations
-
-### For Career Counselors
-
-* Analyze job market trends
-* Match students with appropriate positions
-* Provide data-driven career guidance
-* Generate insights for career planning
-
-### For Recruiters
-
-* Understand candidate-job fit
-* Improve hiring accuracy
-* Reduce time-to-hire
-* Identify skill gaps
-
-### For Educational Institutions
-
-* Track graduate employment
-* Analyze local job market
-* Guide curriculum development
-* Support placement activities
-
----
-
-## 🔐 Data Privacy & Security
-
-* **No Data Collection** : User profiles are not stored
-* **Local Processing** : All computations happen locally
-* **No External APIs** : Doesn't require external API authentication
-* **Open Source** : Code is transparent and auditable
-* **MIT License** : Free for commercial and personal use
-
----
-
-## 🛠️ Troubleshooting
-
-### Issue: "Model failed to load"
-
- **Solution** : Ensure internet connection for first-time model download
-
-```bash
-pip install --upgrade sentence-transformers
-```
-
-### Issue: "No jobs found"
-
- **Solution** : Check city spelling and job title relevance
-
-### Issue: Slow response
-
- **Solution** : This is normal for first run. Model caching improves speed
-
-### Issue: Location showing as NaN
-
- **Solution** : Update code to handle missing values (fixed in latest version)
-
----
-
-## 🚀 Future Enhancements
-
-* [ ] Real-time LinkedIn API integration
-* [ ] Resume parsing and auto-fill
-* [ ] Salary range prediction
-* [ ] Job notifications & alerts
-* [ ] Multiple language support
-* [ ] Mobile app version
-* [ ] Advanced filtering (experience, salary, company size)
-* [ ] User profiles & saved searches
-* [ ] Application tracking
-* [ ] Interview preparation resources
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! To contribute:
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
----
-
-## 📝 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
----
-
-## 👨‍💻 Author
-
-**Ahmad Faraz Kha**
-
-* GitHub: [@AhmadFarazKha](https://github.com/AhmadFarazKha)
-* Project: [AI Local Job Scout](https://github.com/AhmadFarazKha/ai-local-job-scout.git)
-
----
-
-## 📞 Support & Contact
-
-For issues, feature requests, or questions:
-
-* Open an Issue on GitHub
-* Create a Discussion
-* Contact via GitHub profile
-
----
-
-## 🙏 Acknowledgments
-
-* **Sentence Transformers** (Hugging Face) for NLP embeddings
-* **Streamlit** for the web framework
-* **Scikit-Learn** for machine learning utilities
-* **Pakistani Job Communities** for inspiration
-
----
-
-## 📚 References & Resources
-
-### AI & ML Technologies Used
-
-* [Sentence-BERT (SBERT)](https://www.sbert.net/)
-* [Cosine Similarity](https://en.wikipedia.org/wiki/Cosine_similarity)
-* [Natural Language Processing](https://en.wikipedia.org/wiki/Natural_language_processing)
-
-### Tools & Frameworks
-
-* [Streamlit Documentation](https://docs.streamlit.io/)
-* [Pandas Guide](https://pandas.pydata.org/)
-* [Scikit-Learn](https://scikit-learn.org/)
-
-### Job Search Best Practices
-
-* [LinkedIn Job Search Tips](https://www.linkedin.com/)
-* [Indeed Career Advice](https://www.indeed.com/)
-* [Glassdoor Insights](https://www.glassdoor.com/)
-
----
-
- **Last Updated** : November 2025
- **Status** : ✅ Active Development
- **Version** : 1.0.0
+## Interactive page
+
+`index.html` is a single standalone file (no external assets): colorful
+light UI, language switcher **English | Urdu | Arabic | Chinese** (one
+language at a time, RTL for Urdu/Arabic, choice persisted in
+`localStorage`), and an interactive ranking demo — drag the factor-weight
+sliders and the synthetic job list re-ranks live in JavaScript using the
+same factor model as the Python engine.
+
+## Honest limits
+
+- **No scraping bundled**, by design: postings are user-supplied. Respect
+  each source's terms when collecting your own.
+- TF-IDF is lexical-semantic, not embedding-semantic; synonym coverage
+  comes from the taxonomy, which you can extend.
+- Visit-plan distances are approximate area-offset planning estimates,
+  not geocoding or live traffic. Confirm addresses before travelling.
+- "Company" factor measures posting completeness only — never a rating of
+  any real company. All demo companies are fictional.
+
+## Roadmap
+
+- Optional embeddings backend (local model) behind the same factor interface
+- CSV/JSON posting importers + saved candidate profiles
+- Larger labelled dedupe benchmark; blocking for 10k+ posting corpora
+- Calendar export (.ics) for the visit plan
+- More city area packs beyond Islamabad/Rawalpindi
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Changelog: [`CHANGELOG.md`](CHANGELOG.md).

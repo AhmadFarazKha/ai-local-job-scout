@@ -1,6 +1,4 @@
-streamlit==1.36.0
-python-dotenv==1.0.1
-requests==2.32.3
-pandas
-scikit-learn
-sentence-transformers
+# AI Local Job Scout v2 — zero third-party dependencies.
+# Pure Python 3.9+ standard library only. Nothing to install:
+#   python3 demo.py
+#   python3 -m unittest discover -s tests -v
