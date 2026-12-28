@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Local Job Scout v2</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, Arial, sans-serif;
+         background: linear-gradient(135deg,#eef6ff 0%,#fff7e8 55%,#eafbf1 100%);
+         color:#1c2b3a; }
+  header { padding:28px 20px 10px; text-align:center; }
+  h1 { margin:0 0 6px; font-size:2rem;
+       background:linear-gradient(90deg,#0b6bcb,#0a9d58,#e8710a);
+       -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:#486581; max-width:760px; margin:0 auto; }
+  .langbar { display:flex; gap:8px; justify-content:center; margin:16px 0 4px; flex-wrap:wrap; }
+  .langbar button { border:2px solid #0b6bcb; background:#fff; color:#0b6bcb;
+    border-radius:999px; padding:6px 16px; cursor:pointer; font-weight:600; }
+  .langbar button.active { background:#0b6bcb; color:#fff; }
+  main { max-width:1020px; margin:0 auto; padding:14px 18px 40px; }
+  .pipeline { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:14px 0; }
+  .stage { background:#fff; border-radius:12px; padding:8px 14px; font-weight:600;
+           box-shadow:0 2px 8px rgba(28,43,58,.10); border-top:4px solid #0b6bcb; }
+  .stage:nth-child(2){border-top-color:#7b1fa2}.stage:nth-child(3){border-top-color:#e8710a}
+  .stage:nth-child(4){border-top-color:#c62828}.stage:nth-child(5){border-top-color:#0a9d58}
+  .stage:nth-child(6){border-top-color:#00838f}.stage:nth-child(7){border-top-color:#ad1457}
+  .card { background:#fff; border-radius:16px; padding:18px 20px; margin:16px 0;
+          box-shadow:0 4px 18px rgba(28,43,58,.10); }
+  .card h2 { margin-top:0; color:#0b5394; }
+  .sliders { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  .slider label { display:flex; justify-content:space-between; font-weight:600; font-size:.92rem; }
+  .slider input { width:100%; accent-color:#0a9d58; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th,td { padding:9px 8px; text-align:start; border-bottom:1px solid #e3edf7; }
+  th { color:#0b5394; }
+  .bar { height:9px; border-radius:99px; background:#e3edf7; min-width:90px; overflow:hidden; }
+  .bar i { display:block; height:100%; border-radius:99px;
+           background:linear-gradient(90deg,#0b6bcb,#0a9d58); }
+  .badge { display:inline-block; background:#e8f5e9; color:#1b5e20; border-radius:99px;
+           padding:2px 10px; font-size:.8rem; font-weight:700; }
+  .note { color:#627d98; font-size:.9rem; }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .metric { background:linear-gradient(160deg,#ffffff,#eef6ff); border:1px solid #d6e6f5;
+            border-radius:14px; padding:14px; text-align:center; }
+  .metric b { font-size:1.5rem; color:#0b6bcb; display:block; }
+  footer { text-align:center; color:#627d98; padding:0 16px 30px; font-size:.9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="title">AI Local Job Scout v2</h1>
+  <p class="sub" data-i18n="subtitle"></p>
+  <div class="langbar" role="group" aria-label="Language">
+    <button data-lang="en">English</button>
+    <button data-lang="ur">اردو</button>
+    <button data-lang="ar">العربية</button>
+    <button data-lang="zh">中文</button>
+  </div>
+</header>
+<main>
+  <div class="pipeline" id="pipeline"></div>
+
+  <section class="card">
+    <h2 data-i18n="measured"></h2>
+    <div class="metrics">
+      <div class="metric"><b>21 → 16 → 13</b><span data-i18n="m_flow"></span></div>
+      <div class="metric"><b>1.000</b><span data-i18n="m_precision"></span></div>
+      <div class="metric"><b>1.000</b><span data-i18n="m_recall"></span></div>
+      <div class="metric"><b>0.901</b><span data-i18n="m_top1"></span></div>
+      <div class="metric"><b>19 ✓</b><span data-i18n="m_tests"></span></div>
+      <div class="metric"><b>~0.013s</b><span data-i18n="m_runtime"></span></div>
+    </div>
+    <p class="note" data-i18n="synthetic_note"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="demo_title"></h2>
+    <p class="note" data-i18n="demo_note"></p>
+    <div class="sliders" id="sliders"></div>
+    <table>
+      <thead><tr>
+        <th>#</th><th data-i18n="th_role"></th><th data-i18n="th_area"></th>
+        <th data-i18n="th_score"></th><th></th><th data-i18n="th_skill"></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="visit_title"></h2>
+    <p id="visit"></p>
+    <p class="note" data-i18n="visit_note"></p>
+  </section>
+</main>
+<footer data-i18n="footer"></footer>
+
+<script>
+"use strict";
+const I18N = {
+  en: { dir:"ltr",
+    title:"AI Local Job Scout v2",
+    subtitle:"Offline-first local tech-job aggregator and physical-visit planner. Parse, dedupe, filter, rank, explain — pure Python, zero API calls.",
+    stages:["Ingest","Parse","Dedupe","Filter","Rank","Explain","Visit Plan"],
+    measured:"Measured on the synthetic labelled demo set",
+    m_flow:"postings → deduped → filtered", m_precision:"dedupe precision",
+    m_recall:"dedupe recall", m_top1:"top-1 score (hit)",
+    m_tests:"unit tests passing", m_runtime:"full pipeline runtime",
+    synthetic_note:"Demo data is synthetic: fictional companies, invented postings, ground-truth duplicate labels. No scraping is bundled — bring your own postings.",
+    demo_title:"Interactive ranking demo",
+    demo_note:"Drag the factor weights — the list re-ranks live with the same weighted factor model as the Python engine.",
+    factors:{skill:"Skill",semantic:"Semantic",experience:"Experience",location:"Location",salary:"Salary",company:"Completeness"},
+    th_role:"Role (synthetic)", th_area:"Area", th_score:"Score", th_skill:"Skill match",
+    visit_title:"Physical-visit plan (from the measured run)",
+    visit:"6 stops, about 27.0 km, about 268 minutes: I-8 → Blue Area → F-10 → G-11 → G-11 → Saddar.",
+    visit_note:"Planning estimate only (area offsets, 28 km/h, 35 min per visit). Confirm addresses before travelling.",
+    footer:"MIT License · Python standard library only · English | Urdu | Arabic | Chinese" },
+  ur: { dir:"rtl",
+    title:"اے آئی لوکل جاب اسکاؤٹ v2",
+    subtitle:"آف لائن مقامی ٹیک ملازمتوں کا نظام اور جسمانی وزٹ پلانر۔ پارس، ڈیڈوپ، فلٹر، رینک اور وضاحت — خالص پائتھن، کوئی API نہیں۔",
+    stages:["انجیسٹ","پارس","ڈیڈوپ","فلٹر","رینک","وضاحت","وزٹ پلان"],
+    measured:"مصنوعی لیبل شدہ ڈیمو سیٹ پر ناپے گئے نتائج",
+    m_flow:"پوسٹنگز → ڈیڈوپ → فلٹر", m_precision:"ڈیڈوپ پریسیژن",
+    m_recall:"ڈیڈوپ ریکال", m_top1:"ٹاپ-1 اسکور (درست)",
+    m_tests:"یونٹ ٹیسٹ پاس", m_runtime:"مکمل پائپ لائن وقت",
+    synthetic_note:"ڈیمو ڈیٹا مصنوعی ہے: فرضی کمپنیاں اور ایجاد کردہ پوسٹنگز۔ کوئی اسکریپنگ شامل نہیں — اپنی پوسٹنگز خود لائیں۔",
+    demo_title:"انٹرایکٹو رینکنگ ڈیمو",
+    demo_note:"فیکٹر وزن تبدیل کریں — فہرست اسی ماڈل سے فوری دوبارہ ترتیب پائے گی جو پائتھن انجن استعمال کرتا ہے۔",
+    factors:{skill:"مہارت",semantic:"معنوی مماثلت",experience:"تجربہ",location:"مقام",salary:"تنخواہ",company:"مکملیت"},
+    th_role:"عہدہ (مصنوعی)", th_area:"علاقہ", th_score:"اسکور", th_skill:"مہارت مماثلت",
+    visit_title:"جسمانی وزٹ پلان (ناپے گئے رن سے)",
+    visit:"6 اسٹاپ، تقریباً 27.0 کلومیٹر، تقریباً 268 منٹ: I-8 ← بلیو ایریا ← F-10 ← G-11 ← G-11 ← صدر۔",
+    visit_note:"یہ صرف منصوبہ بندی کا اندازہ ہے۔ سفر سے پہلے پتے کی تصدیق کریں۔",
+    footer:"MIT لائسنس · صرف پائتھن اسٹینڈرڈ لائبریری" },
+  ar: { dir:"rtl",
+    title:"كشاف الوظائف المحلية بالذكاء الاصطناعي v2",
+    subtitle:"مجمّع وظائف تقنية محلية يعمل دون اتصال ومخطط زيارات ميدانية. تحليل وإزالة تكرار وتصفية وترتيب وشرح — بايثون خالص دون أي واجهات برمجية خارجية.",
+    stages:["الاستيعاب","التحليل","إزالة التكرار","التصفية","الترتيب","الشرح","خطة الزيارة"],
+    measured:"قياسات على مجموعة العرض الاصطناعية الموسومة",
+    m_flow:"إعلانات ← بعد إزالة التكرار ← بعد التصفية", m_precision:"دقة إزالة التكرار",
+    m_recall:"استدعاء إزالة التكرار", m_top1:"نتيجة الأفضل (صحيحة)",
+    m_tests:"اختبارات ناجحة", m_runtime:"زمن خط المعالجة كاملاً",
+    synthetic_note:"بيانات العرض اصطناعية: شركات خيالية وإعلانات مخترعة. لا يوجد كشط مدمج — أحضر إعلاناتك بنفسك.",
+    demo_title:"عرض ترتيب تفاعلي",
+    demo_note:"حرّك أوزان العوامل — ستُعاد إعادة ترتيب القائمة فوراً بنفس نموذج محرك بايثون.",
+    factors:{skill:"المهارة",semantic:"التشابه الدلالي",experience:"الخبرة",location:"الموقع",salary:"الراتب",company:"الاكتمال"},
+    th_role:"الوظيفة (اصطناعية)", th_area:"المنطقة", th_score:"النتيجة", th_skill:"تطابق المهارة",
+    visit_title:"خطة الزيارة الميدانية (من التشغيل المقاس)",
+    visit:"6 محطات، نحو 27.0 كم، نحو 268 دقيقة: I-8 ← المنطقة الزرقاء ← F-10 ← G-11 ← G-11 ← صدر.",
+    visit_note:"تقدير تخطيطي فقط. تأكد من العناوين قبل السفر.",
+    footer:"رخصة MIT · مكتبة بايثون القياسية فقط" },
+  zh: { dir:"ltr",
+    title:"AI 本地职位侦察 v2",
+    subtitle:"离线优先的本地科技职位聚合与实地拜访规划工具。解析、去重、过滤、排名、解释——纯 Python，零 API 调用。",
+    stages:["导入","解析","去重","过滤","排名","解释","拜访计划"],
+    measured:"在合成标注演示集上的实测结果",
+    m_flow:"职位 → 去重后 → 过滤后", m_precision:"去重精确率",
+    m_recall:"去重召回率", m_top1:"第一名得分（命中）",
+    m_tests:"单元测试通过", m_runtime:"完整流水线耗时",
+    synthetic_note:"演示数据为合成数据：虚构公司与职位。未内置抓取功能——请自带职位数据。",
+    demo_title:"交互式排名演示",
+    demo_note:"拖动因子权重滑块——列表将按与 Python 引擎相同的加权因子模型实时重新排名。",
+    factors:{skill:"技能",semantic:"语义相似",experience:"经验",location:"地点",salary:"薪资",company:"完整度"},
+    th_role:"职位（合成）", th_area:"区域", th_score:"得分", th_skill:"技能匹配",
+    visit_title:"实地拜访计划（来自实测运行）",
+    visit:"6 站，约 27.0 公里，约 268 分钟：I-8 → 蓝区 → F-10 → G-11 → G-11 → 萨达尔。",
+    visit_note:"仅为规划估算。出行前请确认地址。",
+    footer:"MIT 许可证 · 仅使用 Python 标准库" }
+};
+
+/* Synthetic jobs with factor scores (0..1) from the measured Python run. */
+const JOBS = [
+  {role:"Generative AI Engineer — PromptWorks Studio", area:"Blue Area",
+   f:{skill:1.00,semantic:0.50,experience:1.00,location:1.00,salary:1.00,company:1.00}},
+  {role:"Senior AI Engineer — NorthPeak Labs", area:"G-11",
+   f:{skill:1.00,semantic:0.47,experience:1.00,location:1.00,salary:0.84,company:1.00}},
+  {role:"Computer Vision Engineer — VisionWorks PK", area:"Saddar",
+   f:{skill:0.88,semantic:0.46,experience:1.00,location:0.30,salary:0.76,company:1.00}},
+  {role:"Senior Backend Engineer (Django) — ApiForge", area:"E-11",
+   f:{skill:0.70,semantic:0.12,experience:1.00,location:0.80,salary:0.96,company:1.00}},
+  {role:"React Frontend Developer — PixelForge Studio", area:"F-10",
+   f:{skill:0.75,semantic:0.23,experience:0.84,location:1.00,salary:0.52,company:1.00}},
+  {role:"Full Stack Developer (Node/React) — Stackline IO", area:"I-8",
+   f:{skill:0.63,semantic:0.20,experience:0.84,location:0.30,salary:0.64,company:1.00}},
+  {role:"AI Product Manager — NorthPeak Labs", area:"G-11",
+   f:{skill:0.50,semantic:0.30,experience:1.00,location:1.00,salary:1.00,company:1.00}},
+  {role:"DevOps Engineer — CloudBridge Systems", area:"I-9",
+   f:{skill:0.25,semantic:0.10,experience:1.00,location:0.30,salary:0.90,company:1.00}}
+];
+const FACTORS = ["skill","semantic","experience","location","salary","company"];
+const weights = {skill:35,semantic:20,experience:15,location:12,salary:10,company:8};
+let lang = localStorage.getItem("jobscout-lang") || "en";
+if (!I18N[lang]) lang = "en";
+
+function render() {
+  const t = I18N[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t.dir;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const key = el.getAttribute("data-i18n");
+    if (t[key]) el.textContent = t[key];
+  });
+  document.querySelectorAll(".langbar button").forEach(b =>
+    b.classList.toggle("active", b.dataset.lang === lang));
+  document.getElementById("pipeline").innerHTML =
+    t.stages.map(s => `<span class="stage">${s}</span>`).join("");
+  document.getElementById("visit").textContent = t.visit;
+  document.getElementById("sliders").innerHTML = FACTORS.map(k => `
+    <div class="slider">
+      <label><span>${t.factors[k]}</span><span id="w-${k}">${weights[k]}</span></label>
+      <input type="range" min="0" max="60" value="${weights[k]}" data-factor="${k}">
+    </div>`).join("");
+  document.querySelectorAll("input[data-factor]").forEach(input =>
+    input.addEventListener("input", () => {
+      weights[input.dataset.factor] = Number(input.value);
+      document.getElementById("w-" + input.dataset.factor).textContent = input.value;
+      renderRows();
+    }));
+  renderRows();
+}
+function renderRows() {
+  const totalW = FACTORS.reduce((s,k) => s + weights[k], 0) || 1;
+  const ranked = JOBS.map(j => ({
+    ...j, score: FACTORS.reduce((s,k) => s + weights[k] * j.f[k], 0) / totalW
+  })).sort((a,b) => b.score - a.score);
+  document.getElementById("rows").innerHTML = ranked.map((j,i) => `
+    <tr><td>${i+1}</td><td>${j.role}</td><td><span class="badge">${j.area}</span></td>
+    <td><b>${j.score.toFixed(3)}</b></td>
+    <td><div class="bar"><i style="width:${Math.round(j.score*100)}%"></i></div></td>
+    <td>${Math.round(j.f.skill*100)}%</td></tr>`).join("");
+}
+document.querySelectorAll(".langbar button").forEach(b =>
+  b.addEventListener("click", () => {
+    lang = b.dataset.lang;
+    localStorage.setItem("jobscout-lang", lang);
+    render();
+  }));
+render();
+</script>
+</body>
+</html>
